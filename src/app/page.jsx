@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import LoginForm from "@/components/login-form";
+import { useAdminProfile } from "@/hooks/use-admin-profile";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +36,29 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [step, setStep] = useState(1);
   const router = useRouter();
+
+  // Already signed in: open the dashboard instead of the sign-in form. The
+  // session is checked with the API (GET /admin/me, the same cached query the
+  // dashboard header uses). Only a fresh, successful answer counts: a cached
+  // profile whose refetch failed (role revoked -> 403) must not bounce. A
+  // refused token (401) is cleared by adminFetch, which reloads this page to
+  // the form; any other failure, or no answer within 8 s (API hanging,
+  // offline), shows the form. Until mounted the stored token is unknown:
+  // neither the form nor a redirect, so a signed-in admin never sees the
+  // form flash.
+  const { data: profile, isError, isStale, identity } = useAdminProfile();
+  const [mounted, setMounted] = useState(false);
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    if (!identity) return undefined;
+    const timer = setTimeout(() => setGaveUp(true), 8000);
+    return () => clearTimeout(timer);
+  }, [identity]);
+  useEffect(() => {
+    if (profile && !isError && !isStale) router.replace("/dashboard");
+  }, [profile, isError, isStale, router]);
+  const checkingSession = !mounted || (identity !== null && !isError && !gaveUp);
 
   const handleEmailChange = (e) => {
     setEmail(e.target.value);
@@ -206,6 +230,15 @@ export default function Home() {
       handleVerifyOtp();
     }
   };
+
+  if (checkingSession) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" role="status">
+        <div className="h-20 w-20 animate-spin rounded-full border-b-2 border-current" aria-hidden="true"></div>
+        <span className="sr-only">Checking your session…</span>
+      </div>
+    );
+  }
 
   return (
     <>
