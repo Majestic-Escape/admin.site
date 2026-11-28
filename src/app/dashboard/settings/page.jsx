@@ -2,7 +2,8 @@
 
 // Platform settings: the signed-in admin's own name (what customers see in
 // Support Chat — server.me /admin/me), the homepage banner (./_components,
-// server.me docs/site-hero.md) and the AI chatbot kill-switch.
+// server.me docs/site-hero.md), the AI chatbot kill-switch and the website
+// sections switches (Experiences / Services, server.me services/siteSections.js).
 //
 // The chatbot flag lives in the chat widget service (port 3003 in dev,
 // chat.majesticescape.in in prod), not in server.me — same service the support
@@ -22,6 +23,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { adminFullName, useAdminProfile } from "@/hooks/use-admin-profile";
 import { HeroBannerSettings } from "./_components/hero-banner-settings";
 import { ChatFeatureSwitches } from "./_components/chat-feature-switches";
+import { SiteSectionSwitches } from "./_components/site-section-switches";
 
 const SUPPORT_URL =
   process.env.NEXT_PUBLIC_SUPPORT_SOCKET_URL || "http://localhost:3003";
@@ -314,6 +316,9 @@ export default function SettingsPage() {
 
         {/* Support Chat + guest↔host Messaging switches (same service, same guard) */}
         <ChatFeatureSwitches />
+
+        {/* Experiences + Services tabs on the website (server.me) */}
+        <SiteSectionSwitches />
 
         {/* after the compact kill switches, so it is never buried below the editor */}
         <HeroBannerSettings />
