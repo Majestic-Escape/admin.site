@@ -104,6 +104,28 @@ export async function renameMe(next: { firstName: string; lastName: string }, ex
   });
 }
 
+// --- website sections ------------------------------------------------------
+// Which optional sections the customer site shows (server.me
+// services/siteSections.js). Every save asks the site to refresh;
+// `notified.site` is "ok" when the site confirmed it.
+export interface SiteSections {
+  experiences: boolean;
+  services: boolean;
+}
+export interface SiteSectionsState {
+  sections: SiteSections;
+  updatedAt: string | null;
+}
+export async function fetchSiteSections() {
+  return adminFetch<{ success: true } & SiteSectionsState>("/site/admin/sections", { cache: "no-store" });
+}
+export async function updateSiteSections(patch: Partial<SiteSections>) {
+  return adminFetch<{ success: true; changed: boolean; notified: { site: string; cdn: string } } & SiteSectionsState>("/site/admin/sections", {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+}
+
 // --- listings --------------------------------------------------------------
 export interface DeleteListingResult {
   _id: string;
