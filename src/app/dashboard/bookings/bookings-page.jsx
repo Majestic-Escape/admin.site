@@ -1116,12 +1116,19 @@ export default function BookingsPage() {
                 ) : null}
                 {(item.refundOwed ?? []).map((r) => (
                   <span key={r.paymentRowId} className="ml-2 block text-red-700 sm:inline">
-                    refund of ₹{((r.amountPaise ?? 0) / 100).toLocaleString("en-IN")} owed
-                    {r.attempts ? ` · ${r.attempts} failed attempt${r.attempts === 1 ? "" : "s"}` : ""}
-                    {r.lastError ? ` · ${r.lastError}` : ""}
+                    {r.status === "pending" ? (
+                      // sent to the bank a week ago and still not confirmed: nothing to retry here
+                      <>refund of ₹{((r.amountPaise ?? 0) / 100).toLocaleString("en-IN")} sent, not confirmed by the bank after 7 days · check payment {r.paymentId} in Razorpay</>
+                    ) : (
+                      <>
+                        refund of ₹{((r.amountPaise ?? 0) / 100).toLocaleString("en-IN")} owed
+                        {r.attempts ? ` · ${r.attempts} failed attempt${r.attempts === 1 ? "" : "s"}` : ""}
+                        {r.lastError ? ` · ${r.lastError}` : ""}
+                      </>
+                    )}
                   </span>
                 ))}
-                {item.refundOwed?.length ? (
+                {(item.refundOwed ?? []).some((r) => r.status !== "pending") ? (
                   <span className="mt-1 flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
