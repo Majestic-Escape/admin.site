@@ -98,6 +98,11 @@ const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 const BOOKING_FILTERS = { q: "", status: "all", from: "", to: "" };
 const isoDay = (d) => (d instanceof Date && !isNaN(d) ? format(d, "yyyy-MM-dd") : "");
 const fromIso = (v) => { if (!v) return null; const d = new Date(`${v}T00:00:00`); return isNaN(d) ? null : d; };
+// Stay dates are UTC midnights on the server. Show them as that calendar day
+// in every time zone, and give the date picker the same day at local midnight.
+const stayDay = (iso) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "2-digit", year: "numeric" }) : "-"; };
+const localDay = (iso) => fromIso(String(iso || "").slice(0, 10));
+const personName = (p, fallback) => [p?.firstName, p?.lastName].filter(Boolean).join(" ") || fallback;
 // SyncGuard attention reason "ota_conflict": which site reported the nights.
 const OTA_LABELS = { AIRBNB: "Airbnb", BOOKING_COM: "Booking.com", AGODA: "Agoda", VRBO: "Vrbo", MAKE_MY_TRIP: "MakeMyTrip", GOIBIBO: "Goibibo", GENERIC_ICAL: "A connected calendar" };
 const otaChannelLabel = (c) => OTA_LABELS[c] || "Another booking site";
@@ -159,8 +164,13 @@ export default function BookingsPage() {
     }
     if (data) {
       try {
+        const query = new URLSearchParams({
+          guest: String(guestCount), hostEmail: catchData?.hostId?.email || "", userEmail: catchData?.userId?.email || "",
+          bookingId: String(bookingId), property: propertyType || "all", adults: String(adultCount), children: String(childrenCount || 0),
+          from: from || "", to: to || "",
+        });
         const response = await fetch(
-          `${API_URL}/booking/admin-modify?guest=${guestCount}&hostEmail=${catchData?.hostId?.email}&userEmail=${catchData?.userId?.email}&bookingId=${bookingId}&property=${propertyType}&adults=${adultCount}&children=${childrenCount}&from=${from}&to=${to}`,
+          `${API_URL}/booking/admin-modify?${query}`,
           {
             method: "POST",
             headers: {
@@ -174,20 +184,32 @@ export default function BookingsPage() {
           localStorage.removeItem("token");
           localStorage.removeItem("userId");
           router.push("/"); // redirect to login
-          return;
+          return false;
         }
-        toast.success("You have modified the booking");
+        const result = await response.json().catch(() => null);
+        if (!response.ok) {
+          // the server says why (dates taken, the price would change, closed booking …)
+          toast.error(result?.message || "The booking couldn't be changed. Please try again.", { duration: 10000 });
+          return false;
+        }
+        toast.success(
+          result?.notified === false
+            ? "Booking changed, but the emails to the guest and host didn't go out. Please let them know."
+            : "Booking changed. The guest, the host and the admins have been emailed the new details.",
+        );
         await fetchData(bookingId);
-        propertyType("");
-        propertyTypeSearch("");
-        guestCount("");
+        return true;
       } catch (error) {
         console.error(error);
+        toast.error("We couldn't reach the server. Please check your connection and try again.");
       }
     }
+    return false;
   };
-  const handleSubmit = (e) => {
+  const [modifyBusy, setModifyBusy] = React.useState(false);
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (modifyBusy) return;
     const newErrors = {};
 
     if (!guestCount || Number(guestCount) < 1) {
@@ -204,22 +226,21 @@ export default function BookingsPage() {
     if (Number(adultCount) + Number(childrenCount) !== Number(guestCount)) {
       newErrors.totalMismatch = "Adult + Children must be equal to Guest count";
     }
-    if (
-      differenceInDays(new Date(modalDate.to), new Date(modalDate.from)) !=
-      Number(catchData.nights)
-    ) {
-      newErrors.dateMismatch = "Date difference is more than original booking";
-      toast.error(`Date difference is more than original booking`);
+    if (!modalDate?.from || !modalDate?.to) {
+      newErrors.dateMismatch = "Pick the new check-in and check-out dates.";
+    } else if (differenceInDays(modalDate.to, modalDate.from) !== Number(catchData?.nights)) {
+      // a different length changes the price, which the server refuses (no charge/refund flow here)
+      newErrors.dateMismatch = `Keep the same number of nights (${catchData?.nights}). A different length changes the price, which can't be done here.`;
     }
 
     setErrors(newErrors);
-
-    if (Object.keys(newErrors).length === 0) {
-      // ✅ If no errors, proceed with submission
-
-      submitModifyData();
-
-      setModifyDialogOpen(false);
+    if (Object.keys(newErrors).length > 0) return;
+    setModifyBusy(true);
+    try {
+      // the dialog stays open (with what was typed) if the server refuses
+      if (await submitModifyData()) setModifyDialogOpen(false);
+    } finally {
+      setModifyBusy(false);
     }
   };
 
@@ -415,13 +436,6 @@ export default function BookingsPage() {
     );
   };
 
-  const handleBulkAction = (action) => {
-    if (process.env.NEXT_PUBLIC_ENV === "dev") {
-      console.log(`Performing ${action} on bookings:`, selectedBookings);
-    }
-
-    // Implement bulk action logic here
-  };
   // const sendConfirmationToUser = async (bookingId, userEmail) => {
   //   try {
   //     const response = await fetch(`${API_URL}/booking/host/confirm`, {
@@ -461,14 +475,33 @@ export default function BookingsPage() {
           bookingId: bookingId,
         }),
       });
-      if (!response.status == 200) {
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        // was "if (!response.status == 200)": always false, so every failure read as a success
+        toast.error(result?.message || "We couldn't cancel this booking. Please try again.");
         return;
       }
 
       setBookingId(null);
 
       setRejectDialogOpen(false);
-      toast.success("Booking successfully cancelled");
+      const amount = result?.refund ? `₹${Number(result.refund.amount).toLocaleString("en-IN")}` : "";
+      const refundStatus = result?.refund?.status;
+      toast.success(
+        result?.refundUnclear
+          ? "Booking cancelled. The refund couldn't be confirmed yet; it shows in \"needs a decision\" until it is checked."
+          : !result?.refund
+            ? "Booking cancelled. Nothing to refund."
+            : refundStatus === "processed"
+              ? `Booking cancelled and ${amount} refunded to the guest.`
+              : refundStatus === "pending"
+                ? `Booking cancelled. The guest's refund of ${amount} was sent and the bank is processing it.`
+                : refundStatus === "dismissed"
+                  ? "Booking cancelled. Its refund was already recorded as paid another way."
+                  : `Booking cancelled. The guest's refund of ${amount} is owed and being retried; it stays in "needs a decision" until it goes through.`,
+        { duration: 9000 },
+      );
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminAttention });
       fetchData(bookingId);
       return response;
     } catch (err) {
@@ -502,6 +535,44 @@ export default function BookingsPage() {
     ...LIVE,
   });
   const attentionItems = attentionResult ?? [];
+  // Refunds owed: retry one now, or record that it was paid another way
+  // (the server audits it and stops the retries).
+  const [refundBusy, setRefundBusy] = React.useState(null);
+  const [settleFor, setSettleFor] = React.useState(null);
+  const [settleNote, setSettleNote] = React.useState("");
+  const resolveRefund = async (bookingId, resolution, note) => {
+    setRefundBusy(bookingId);
+    try {
+      const token = JSON.parse(localStorage.getItem("token") || "null");
+      const response = await fetch(`${API_URL}/booking/admin/attention/resolve`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId, resolution, ...(note ? { note } : {}) }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        toast.error(result?.message || "That didn't go through. Please try again.");
+        return;
+      }
+      const statuses = (result?.refunds ?? []).map((r) => r?.status);
+      const sent = statuses.length > 0 && statuses.every((s) => s === "processed" || s === "pending");
+      const say = resolution === "refund_settled"
+        ? "Recorded as refunded. The retries have stopped."
+        : !statuses.length
+          ? "Nothing was owed any more."
+          : sent
+            ? statuses.every((s) => s === "processed") ? "Refund sent." : "Refund sent. The bank is processing it."
+            : "Razorpay still refused the refund. It stays owed and will be retried.";
+      (sent || resolution === "refund_settled" || !statuses.length ? toast.success : toast.error)(say);
+      setSettleFor(null);
+      setSettleNote("");
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminAttention });
+    } catch {
+      toast.error("We couldn't reach the server. Please check your connection and try again.");
+    } finally {
+      setRefundBusy(null);
+    }
+  };
 
   const renderBookingTable = (bookings) => {
     if (bookingsPending) {
@@ -565,15 +636,19 @@ export default function BookingsPage() {
       }
       // fetchProperty was removed long ago but this call stayed behind, so
       // "Modify" threw a ReferenceError and the dialog never opened.
-      setModifyDialogOpen(true);
-
+      // Starts from the booking as it is (nothing typed for another booking carries over).
+      const adults = Number(booking?.adults) || 1;
+      const children = Number(booking?.children) || 0;
+      setErrors({});
+      setPropertyType("all");
+      setPropertyTypeSearch("");
+      setAdultCount(String(adults));
+      setChildrenCount(String(children));
+      setGuestCount(String(adults + children));
       setBookingId(booking._id);
       setCatchData(booking);
-
-      setModalDate({
-        from: new Date(booking.checkIn.split("T")[0]),
-        to: new Date(booking.checkOut.split("T")[0]),
-      });
+      setModalDate({ from: localDay(booking?.checkIn), to: localDay(booking?.checkOut) });
+      setModifyDialogOpen(true);
     };
     function checkLength(value) {
       if (value?.length > 15) {
@@ -630,34 +705,23 @@ export default function BookingsPage() {
               <TableRow key={booking._id} data-testid="booking-row">
                 <TableCell>
                   <Checkbox
+                    aria-label="Select booking"
                     checked={selectedBookings.includes(booking._id)}
                     onCheckedChange={() => toggleBookingSelection(booking._id)}
                   />
                 </TableCell>
                 <TableCell className="font-medium">
-                  <span
-                    title={
-                      booking.userId.firstName + " " + booking?.userId?.lastName
-                    }
-                  >
-                    {checkLength(
-                      booking.userId.firstName +
-                        " " +
-                        booking?.userId?.lastName,
-                    )}
+                  <span title={personName(booking?.userId, "Deleted account")}>
+                    {checkLength(personName(booking?.userId, "Deleted account"))}
                   </span>
                 </TableCell>
                 <TableCell>
-                  <span title={booking?.propertyId.title}>
-                    {checkLength(booking?.propertyId.title)}
+                  <span title={booking?.propertyId?.title || "Deleted listing"}>
+                    {checkLength(booking?.propertyId?.title || "Deleted listing")}
                   </span>
                 </TableCell>
-                <TableCell>
-                  {new Date(booking?.checkIn).toDateString().slice(3)}
-                </TableCell>
-                <TableCell>
-                  {new Date(booking?.checkOut).toDateString().slice(3)}
-                </TableCell>
+                <TableCell>{stayDay(booking?.checkIn)}</TableCell>
+                <TableCell>{stayDay(booking?.checkOut)}</TableCell>
                 <TableCell>{booking?.price}</TableCell>
                 <TableCell>
                   <StatusPill status={booking?.status} />
@@ -762,8 +826,15 @@ export default function BookingsPage() {
       </>
     );
   };
+  const [cancelBusy, setCancelBusy] = React.useState(false);
   const sendData = async () => {
-    await sendRejectionToUser();
+    if (cancelBusy) return;
+    setCancelBusy(true);
+    try {
+      await sendRejectionToUser();
+    } finally {
+      setCancelBusy(false);
+    }
   };
 
   const onGetExporProduct = async (title, worksheetname) => {
@@ -774,10 +845,12 @@ export default function BookingsPage() {
       if (bookings && Array.isArray(bookings)) {
         const dataToExport = bookings?.map((pro) => ({
           booking_id: pro?._id,
-          user_name: pro?.hostId?.firstName + " " + pro?.hostId?.lastName,
-          user_id: pro?.hostId?._id,
-          checkin: pro?.checkIn.split("T")[0],
-          checkout: pro?.checkOut.split("T")[0],
+          // the guest (this column used to hold the host's name and id)
+          user_name: personName(pro?.userId, ""),
+          user_id: pro?.userId?._id,
+          host_name: personName(pro?.hostId, ""),
+          checkin: String(pro?.checkIn || "").slice(0, 10),
+          checkout: String(pro?.checkOut || "").slice(0, 10),
           amount_paid: pro?.price,
           nights: pro?.nights,
           guests: pro?.guests,
@@ -839,6 +912,8 @@ export default function BookingsPage() {
                 Modify Booking
               </h2>
               <button
+                type="button"
+                aria-label="Close"
                 onClick={() => setModifyDialogOpen(false)}
                 className="text-gray-400 hover:text-gray-600 transition-colors"
               >
@@ -995,9 +1070,10 @@ export default function BookingsPage() {
                 <div className="flex mt-8 justify-end">
                   <Button
                     type="submit"
+                    disabled={modifyBusy}
                     className="bg-primaryGreen text-white hover:bg-brightGreen rounded-md"
                   >
-                    Confirm
+                    {modifyBusy ? "Saving…" : "Confirm"}
                   </Button>
                 </div>
               </div>
@@ -1012,10 +1088,10 @@ export default function BookingsPage() {
         >
           <p className="font-semibold">
             {attentionItems.length === 1
-              ? "1 paid booking needs a decision"
-              : `${attentionItems.length} paid bookings need a decision`}
+              ? "1 booking needs a decision"
+              : `${attentionItems.length} bookings need a decision`}
           </p>
-          <ul className="mt-2 space-y-1">
+          <ul className="mt-2 space-y-2">
             {attentionItems.map((item) => (
               <li key={item._id}>
                 <button
@@ -1027,22 +1103,82 @@ export default function BookingsPage() {
                 >
                   {item?.propertyId?.title ?? "Listing"} —{" "}
                   {item?.userId?.firstName ?? "guest"},{" "}
-                  {new Date(item?.checkIn).toDateString().slice(4)}
+                  {stayDay(item?.checkIn)}
                 </button>
-                <span className="ml-2 text-red-700">
-                  {item.needsAttention === "amount_mismatch"
-                    ? `captured ${(item?.attentionDetails?.capturedPaise ?? 0) / 100} vs quote ${(item?.attentionDetails?.expectedPaise ?? 0) / 100}`
-                    : item.needsAttention === "ota_conflict"
-                      ? `${otaChannelLabel(item?.attentionDetails?.channel)} also shows these nights booked${item?.attentionDetails?.possibleEcho ? " (may be a mirror — check)" : ""}`
-                      : "dates taken during payment"}
-                </span>
+                {item.needsAttention ? (
+                  <span className="ml-2 text-red-700">
+                    {item.needsAttention === "amount_mismatch"
+                      ? `captured ${(item?.attentionDetails?.capturedPaise ?? 0) / 100} vs quote ${(item?.attentionDetails?.expectedPaise ?? 0) / 100}`
+                      : item.needsAttention === "ota_conflict"
+                        ? `${otaChannelLabel(item?.attentionDetails?.channel)} also shows these nights booked${item?.attentionDetails?.possibleEcho ? " (may be a mirror — check)" : ""}`
+                        : "dates taken during payment"}
+                  </span>
+                ) : null}
+                {(item.refundOwed ?? []).map((r) => (
+                  <span key={r.paymentRowId} className="ml-2 block text-red-700 sm:inline">
+                    refund of ₹{((r.amountPaise ?? 0) / 100).toLocaleString("en-IN")} owed
+                    {r.attempts ? ` · ${r.attempts} failed attempt${r.attempts === 1 ? "" : "s"}` : ""}
+                    {r.lastError ? ` · ${r.lastError}` : ""}
+                  </span>
+                ))}
+                {item.refundOwed?.length ? (
+                  <span className="mt-1 flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="min-h-[36px]"
+                      disabled={refundBusy === item._id}
+                      onClick={() => resolveRefund(item._id, "refund_retry")}
+                    >
+                      Retry refund now
+                    </Button>
+                    {settleFor === item._id ? (
+                      <>
+                        <label className="sr-only" htmlFor={`settle-note-${item._id}`}>
+                          How was it refunded?
+                        </label>
+                        <Input
+                          id={`settle-note-${item._id}`}
+                          value={settleNote}
+                          onChange={(e) => setSettleNote(e.target.value)}
+                          placeholder="How was it refunded? (e.g. bank transfer, UTR …)"
+                          className="h-9 w-full max-w-xs bg-white"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="min-h-[36px]"
+                          disabled={!settleNote.trim() || refundBusy === item._id}
+                          onClick={() => resolveRefund(item._id, "refund_settled", settleNote.trim())}
+                        >
+                          Mark settled
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="min-h-[36px] text-red-800"
+                        onClick={() => {
+                          setSettleFor(item._id);
+                          setSettleNote("");
+                        }}
+                      >
+                        Refunded another way…
+                      </Button>
+                    )}
+                  </span>
+                ) : null}
               </li>
             ))}
           </ul>
           <p className="mt-2 text-red-800">
-            Cancel the booking from its row to refund the guest, or ask the team
-            to resolve it with &quot;keep&quot; once the dates are free. Nothing
-            is refunded automatically.
+            Refunds owed are retried automatically until they go through. For
+            the other items, either cancel the booking from its row (the guest
+            gets a full refund), or, once its dates are free, ask the tech team
+            to keep it.
           </p>
         </div>
       )}
@@ -1127,10 +1263,10 @@ export default function BookingsPage() {
       <Dialog open={rejectDialogOpen} onOpenChange={setRejectDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Confirm Cancellation</DialogTitle>
+            <DialogTitle>Cancel this booking?</DialogTitle>
             <DialogDescription>
-              Are you sure you want to cancel the booking &quot; &quot;? This
-              action cannot be undone.
+              Anything the guest paid is refunded in full, the nights open up
+              again, and the guest and host are emailed. This can&apos;t be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -1138,10 +1274,10 @@ export default function BookingsPage() {
               variant="outline"
               onClick={() => setRejectDialogOpen(false)}
             >
-              Cancel
+              Keep booking
             </Button>
-            <Button variant="destructive" onClick={sendData}>
-              Yes
+            <Button variant="destructive" disabled={cancelBusy} onClick={sendData}>
+              {cancelBusy ? "Cancelling…" : "Yes, cancel booking"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1211,22 +1347,6 @@ export default function BookingsPage() {
               <DropdownMenuCheckboxItem>Property Type</DropdownMenuCheckboxItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Select>
-            <SelectTrigger className="w-[max(180px,11.25rem)] max-w-[calc(100vw-2rem)] bg-white rounded-md">
-              <SelectValue className="bg-white" placeholder="Bulk Actions" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="confirm">Confirm Selected</SelectItem>
-              <SelectItem value="cancel">Cancel Selected</SelectItem>
-              <SelectItem value="refund">Refund Selected</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button
-            className="bg-primaryGreen text-white hover:bg-brightGreen rounded-md"
-            onClick={() => handleBulkAction("apply")}
-          >
-            Apply
-          </Button>
         </div> */}
         <TabsContent value="all" className="space-y-4">
           <Card>
