@@ -29,8 +29,12 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## Deploy on Vercel
+## Deploy
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Production runs on two Oracle Cloud servers in Mumbai (me-a and me-b) behind a free Oracle network load balancer. Caddy on each server handles HTTPS. The admin runs on both servers as a systemd service.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Every commit pushed to `cdrx/admin/phase-1` is built and released to both servers automatically within a few minutes by `me-autodeploy`, a timer on me-a. Changes reach that branch through `dev` and then `dev-deployment`.
+
+Settings and secrets live on the servers in `/etc/majestic/admin.env`, not in this repo. The release script copies that file into each build, so a change takes effect with the next release.
+
+Server setup, the release script, rollback and auto-deploy are documented in the private ops repo: [majestic-escape-ops, `oracle/`](https://github.com/Majestic-Escape/majestic-escape-ops/tree/main/oracle).
