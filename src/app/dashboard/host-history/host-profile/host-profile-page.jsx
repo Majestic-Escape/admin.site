@@ -62,6 +62,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { addDays, addMonths, format } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -106,7 +107,6 @@ export default function HostProfilePage() {
   const [rejectDialogOpen, setRejectDialogOpen] = React.useState(false);
   const [bookingId, setBookingId] = React.useState(null);
   const [selectPropertyType, setselectPropertyType] = React.useState("");
-  const [propertyTypeSearch, setPropertyTypeSearch] = React.useState("");
   const [selectPlaceType, setSelectPlaceType] = React.useState("");
   const [active, setActive] = React.useState();
   const [inactive, setInactive] = React.useState();
@@ -734,40 +734,17 @@ export default function HostProfilePage() {
 
         <div className="md:pt-4 lg:pt-0 md:flex  items-center">
           <div className="w-full">
-            <Select
+            <SearchableSelect
               value={selectPropertyType}
               onValueChange={setselectPropertyType}
-            >
-              <SelectTrigger className="lg:w-[max(300px,18.75rem)] lg:max-w-[calc(100vw-2rem)] box-border bg-white">
-                <SelectValue placeholder="Property Type" />
-              </SelectTrigger>
-              <SelectContent className="w-full md:max-h-[200px] max-w-[calc(100vw-2rem)] bg-white ">
-                <div className="overflow-x-scroll">
-                  <div className="py-2 px-1">
-                    <Input
-                      placeholder="Search Property Type..."
-                      value={propertyTypeSearch}
-                      onChange={(e) => setPropertyTypeSearch(e.target.value)}
-                      className="w-full"
-                      onKeyDown={(e) => e.stopPropagation()}
-                    />
-                  </div>
-
-                  <SelectItem value="all" selected>
-                    All
-                  </SelectItem>
-                  {properties
-                    .filter((item) =>
-                      item?.label
-                        ?.toLowerCase()
-                        ?.includes(propertyTypeSearch.toLowerCase()),
-                    )
-                    ?.map((item) => (
-                      <SelectItem value={item?.route}>{item?.label}</SelectItem>
-                    ))}
-                </div>
-              </SelectContent>
-            </Select>
+              options={[{ value: "all", label: "All" }, ...properties.filter((item) => item?.label).map((item) => ({ value: item.route, label: item.label }))]}
+              placeholder="Property Type"
+              triggerLabel="Property type"
+              searchLabel="Search property type"
+              searchPlaceholder="Search Property Type..."
+              emptyText="No property type found"
+              triggerClassName="lg:w-[max(300px,18.75rem)] lg:max-w-[calc(100vw-2rem)] box-border"
+            />
           </div>
           <div className="pt-4 md:pl-3 md:pt-0 ">
             <Select value={selectPlaceType} onValueChange={setSelectPlaceType}>

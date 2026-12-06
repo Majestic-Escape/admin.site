@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   Table,
   TableBody,
@@ -190,7 +191,6 @@ const AnalyticsPage = () => {
   const [status, setStatus] = useState("all");
   const [bookings, setBookings] = useState();
   const [searchTerm, setSearchTerm] = useState("");
-  const [hostSearch, setHostSearch] = useState("");
   const [currentHost, setCurrentHost] = useState("all");
   // the Recent Bookings table pages client-side over the range already loaded for the charts
   const [tablePage, setTablePage] = useState(1);
@@ -472,7 +472,6 @@ const AnalyticsPage = () => {
     const add = propertyPieData.reduce((acc, item) => acc + item.guests, 0);
     setTotal(add);
   }, [propertyPieData]);
-  const emails = [];
   return (
     <div className="container mx-auto  pt-10 pb-24 md:py-10 px-8 min-h-screen bg-gray-200 ">
       {/* Stacks below sm: side by side, 'Export Report' touched the heading
@@ -567,44 +566,17 @@ const AnalyticsPage = () => {
             </SelectContent>
           </Select>
 
-          <Select value={currentHost} onValueChange={setCurrentHost}>
-            <SelectTrigger className="w-full md:w-[max(200px,12.5rem)] md:max-w-[calc(100vw-2rem)] bg-white">
-              <SelectValue placeholder="Select Property" />
-            </SelectTrigger>
-            <SelectContent>
-              {/* Search input inside dropdown */}
-              <div className="py-2 px-1">
-                <Input
-                  placeholder="Search host email..."
-                  value={hostSearch}
-                  onChange={(e) => setHostSearch(e.target.value)}
-                  className="w-full"
-                  onKeyDown={(e) => e.stopPropagation()}
-                />
-              </div>
-
-              {/* Default option */}
-              <SelectItem value="all">All Host Email</SelectItem>
-
-              {/* Filtered properties */}
-              {hostEmail
-                ?.filter((item) =>
-                  item.hostEmail
-                    ?.toLowerCase()
-                    .includes(hostSearch.toLowerCase()),
-                )
-                .map((item) => {
-                  if (!emails.includes(item.hostEmail)) {
-                    emails.push(item.hostEmail);
-                    return (
-                      <SelectItem key={item.hostEmail} value={item.hostEmail}>
-                        {item.hostEmail}
-                      </SelectItem>
-                    );
-                  }
-                })}
-            </SelectContent>
-          </Select>
+          <SearchableSelect
+            value={currentHost}
+            onValueChange={setCurrentHost}
+            options={[{ value: "all", label: "All Host Email" }, ...[...new Set((hostEmail ?? []).map((item) => item?.hostEmail).filter(Boolean))].map((email) => ({ value: email, label: email }))]}
+            placeholder="Select Host"
+            triggerLabel="Host"
+            searchLabel="Search host email"
+            searchPlaceholder="Search host email..."
+            emptyText="No host found"
+            triggerClassName="md:w-[max(200px,12.5rem)] md:max-w-[calc(100vw-2rem)]"
+          />
         </div>
       </div>
 
