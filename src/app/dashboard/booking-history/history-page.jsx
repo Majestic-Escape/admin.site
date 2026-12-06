@@ -65,6 +65,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { addDays, addMonths, format } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
 import { useRouter } from "next/navigation";
@@ -99,7 +100,6 @@ export default function BookingsPage() {
   const [loading, setLoading] = React.useState(true);
   const [userEmail, setUserEmail] = React.useState();
   const [rejectDialogOpen, setRejectDialogOpen] = React.useState(false);
-  const [hostSearch, setHostSearch] = React.useState("");
   const [bookingId, setBookingId] = React.useState(null);
   const [hostEmail, setHostEmail] = React.useState([]);
   const [mssg, setMssg] = React.useState(false);
@@ -587,39 +587,18 @@ export default function BookingsPage() {
           />
         </div>
         <div className="sm:shrink-0">
-          <Select value={selectHost} onValueChange={(v) => list.setFilter("host", v)}>
-            <SelectTrigger className="w-full sm:w-[max(220px,13.75rem)] sm:max-w-[calc(100vw-2rem)] xl:w-[max(380px,23.75rem)] xl:max-w-[calc(100vw-2rem)] box-border bg-white" aria-label="Host" data-testid="filter-host">
-              <SelectValue placeholder="Host Email" />
-            </SelectTrigger>
-            <SelectContent className="w-full sm:w-[220px] xl:w-[380px] max-w-[calc(100vw-2rem)] bg-white ">
-              <div className="overflow-x-scroll">
-                <div className="py-2 px-1">
-                  <Input
-                    placeholder="Search host email..."
-                    value={hostSearch}
-                    onChange={(e) => setHostSearch(e.target.value)}
-                    className="w-full"
-                    onKeyDown={(e) => e.stopPropagation()}
-                  />
-                </div>
-
-                <SelectItem value="all" selected>
-                  All
-                </SelectItem>
-                {hostEmail
-                  ?.filter((item) =>
-                    item?.hostEmail
-                      ?.toLowerCase()
-                      .includes(hostSearch?.toLowerCase()),
-                  )
-                  ?.map((item) => (
-                    <SelectItem key={String(item?.host)} value={String(item?.host)}>
-                      {item?.hostEmail}
-                    </SelectItem>
-                  ))}
-              </div>
-            </SelectContent>
-          </Select>
+          <SearchableSelect
+            value={selectHost}
+            onValueChange={(v) => list.setFilter("host", v)}
+            options={[{ value: "all", label: "All" }, ...(hostEmail ?? []).filter((item) => item?.hostEmail).map((item) => ({ value: String(item.host), label: item.hostEmail }))]}
+            placeholder="Host Email"
+            triggerLabel="Host"
+            searchLabel="Search host email"
+            searchPlaceholder="Search host email..."
+            emptyText="No host found"
+            testId="filter-host"
+            triggerClassName="sm:w-[max(220px,13.75rem)] sm:max-w-[calc(100vw-2rem)] xl:w-[max(380px,23.75rem)] xl:max-w-[calc(100vw-2rem)] box-border"
+          />
         </div>
       </div>
       <Tabs
