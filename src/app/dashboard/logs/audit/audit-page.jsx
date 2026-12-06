@@ -24,7 +24,7 @@ function toParams(f, p) {
 const HEADERS = ["Time", "Action", "By", "Target", "What changed", "Where", "Details"];
 const COLUMNS = HEADERS.length;
 
-const targetText = (t) => [t.type, t.label || t.key || t.id].filter(Boolean).join(" · ");
+const targetText = (t) => [t && t.type, t && (t.label || t.key || t.id)].filter(Boolean).join(" · ");
 
 // the before and after of every value that changed
 function ChangesTable({ changes }) {
@@ -59,8 +59,9 @@ export default function AuditPage() {
   const detail = useDetail(rows);
   const open = detail.shown;
   // the call behind the entry is fetched for the open row only (everything else is already in the list)
-  const full = useLogDetail("audit", detail.item && detail.item._id);
+  const full = useLogDetail("audit", detail.shown && detail.shown._id);
   const d = open ? (full.data && full.data._id === open._id ? { ...open, ...full.data } : open) : null;
+  const target = (d && d.target) || {};
   const facts = d && d.info && d.info.length ? Object.fromEntries(d.info.map((i) => [i.field, i.value])) : undefined;
 
   return (
@@ -139,10 +140,10 @@ export default function AuditPage() {
           <>
             <Section id="what" title="What changed">
               <Field label="Action"><Value mono copy label="action">{d.action}</Value></Field>
-              <Field label="Target type">{d.target.type}</Field>
-              <Field label="Target">{d.target.label}</Field>
-              <Field label="Target id"><Value mono copy label="target id">{d.target.id}</Value></Field>
-              <Field label="Setting">{d.target.key ? <Mono>{d.target.key}</Mono> : null}</Field>
+              <Field label="Target type">{target.type}</Field>
+              <Field label="Target">{target.label}</Field>
+              <Field label="Target id"><Value mono copy label="target id">{target.id}</Value></Field>
+              <Field label="Setting">{target.key ? <Mono>{target.key}</Mono> : null}</Field>
               <Field label="Values" wide>{d.changes && d.changes.length ? <ChangesTable changes={d.changes} /> : null}</Field>
               <Field label="Other facts" wide>{facts ? <KeyValues data={facts} /> : null}</Field>
               <Field label="Changes">{d.changes && d.changes.length === 0 && !facts ? "This entry records that the action happened; it holds no before and after." : null}</Field>

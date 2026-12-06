@@ -200,7 +200,7 @@ export function parseUserAgent(ua: unknown): UserAgentInfo | null {
   let browser = "";
   let device: UserAgentInfo["device"] = "Unknown";
 
-  const bot = /(googlebot|bingbot|duckduckbot|baiduspider|yandexbot|slurp|facebookexternalhit|twitterbot|linkedinbot|semrushbot|ahrefsbot|petalbot|applebot|uptimerobot|[a-z]*bot|crawler|spider)\b/i.exec(s);
+  const bot = /\b([A-Za-z]{2,20}bot(?=[\/;)])|baiduspider|slurp|facebookexternalhit|crawler|spider)/i.exec(s);
   if (bot) {
     browser = bot[1].charAt(0).toUpperCase() + bot[1].slice(1);
     device = "Bot";
@@ -275,6 +275,13 @@ export function humanField(field: unknown): string {
 /** One value of a before/after pair, as a person reads it. */
 export function formatChangeValue(v: unknown): string {
   if (v === null || v === undefined || v === "") return "empty";
+  if (typeof v === "object") {
+    try {
+      return JSON.stringify(v);
+    } catch {
+      return "(unreadable)";
+    }
+  }
   return String(v);
 }
 
