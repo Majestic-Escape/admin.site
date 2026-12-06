@@ -62,13 +62,7 @@ import {
   MoreHorizontal,
   Search,
 } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { addDays, addMonths, differenceInDays, format } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
 import { useRouter } from "next/navigation";
@@ -133,7 +127,6 @@ export default function BookingsPage() {
   const [adultCount, setAdultCount] = React.useState("");
   const [childrenCount, setChildrenCount] = React.useState("");
   const [propertyType, setPropertyType] = React.useState("");
-  const [propertyTypeSearch, setPropertyTypeSearch] = React.useState("");
   const [modifyData, setModifyData] = React.useState({});
   const [selectedBookings, setSelectedBookings] = React.useState([]);
   // `loading` is only the export spinner now; the table's own loading state
@@ -641,7 +634,6 @@ export default function BookingsPage() {
       const children = Number(booking?.children) || 0;
       setErrors({});
       setPropertyType("all");
-      setPropertyTypeSearch("");
       setAdultCount(String(adults));
       setChildrenCount(String(children));
       setGuestCount(String(adults + children));
@@ -925,41 +917,18 @@ export default function BookingsPage() {
                 <label className="block text-sm font-medium text-gray-700  mb-3">
                   Change Property
                 </label>
-                <Select value={propertyType} onValueChange={setPropertyType}>
-                  <SelectTrigger className="w-full mb-4 box-border bg-white">
-                    <SelectValue placeholder="Property Type" />
-                  </SelectTrigger>
-                  <SelectContent className="w-full md:max-h-[200px] max-w-[calc(100vw-2rem)] bg-white ">
-                    <div className="overflow-x-scroll">
-                      <div className="py-2 px-1">
-                        <Input
-                          placeholder="Search Property Type..."
-                          value={propertyTypeSearch}
-                          onChange={(e) =>
-                            setPropertyTypeSearch(e.target.value)
-                          }
-                          className="w-full"
-                          onKeyDown={(e) => e.stopPropagation()}
-                        />
-                      </div>
+                <SearchableSelect
+                  value={propertyType}
+                  onValueChange={setPropertyType}
+                  options={[{ value: "all", label: "Default" }, ...propertyList.filter((item) => item?.title).map((item) => ({ value: item._id, label: item.title }))]}
+                  placeholder="Property Type"
+                  triggerLabel="Property"
+                  searchLabel="Search property"
+                  searchPlaceholder="Search Property Type..."
+                  emptyText="No property found"
+                  triggerClassName="mb-4 box-border"
+                />
 
-                      <SelectItem value="all" selected>
-                        Default
-                      </SelectItem>
-                      {propertyList
-                        .filter((item) =>
-                          item?.title
-                            ?.toLowerCase()
-                            ?.includes(propertyTypeSearch.toLowerCase()),
-                        )
-                        .map((item) => (
-                          <SelectItem value={item?._id}>
-                            {item?.title}
-                          </SelectItem>
-                        ))}
-                    </div>
-                  </SelectContent>
-                </Select>
                 <label className="block text-sm font-medium text-gray-700 mb-3">
                   Guest Count (max : {catchData?.propertyId?.guests})
                 </label>
