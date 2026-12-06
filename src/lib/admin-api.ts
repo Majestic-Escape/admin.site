@@ -126,6 +126,118 @@ export async function updateSiteSections(patch: Partial<SiteSections>) {
   });
 }
 
+// --- platform emails -------------------------------------------------------
+// The switch that stops the platform sending email (server.me
+// services/emailControl.js). While emails are off, admin sign-in codes are
+// always sent; guest and host sign-in codes follow `keepSignInCodes`.
+export interface EmailControl {
+  enabled: boolean;
+  keepSignInCodes: boolean;
+}
+export interface EmailControlState {
+  control: EmailControl;
+  updatedAt: string | null;
+}
+export async function fetchEmailControl() {
+  return adminFetch<{ success: true } & EmailControlState>("/admin/email-control", { cache: "no-store" });
+}
+export async function updateEmailControl(patch: Partial<EmailControl>) {
+  return adminFetch<{ success: true; changed: boolean } & EmailControlState>("/admin/email-control", {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+}
+
+// --- logs (server.me docs/admin-logs.md) -------------------------------------
+export type LogKind = "requests" | "webhooks" | "emails" | "audit";
+export interface LogPage<T> {
+  success: true;
+  data: T[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasMore: boolean;
+  sort: string;
+}
+export interface RequestLogRow {
+  _id: string;
+  at: string;
+  method: string;
+  route: string;
+  status: number;
+  ms: number;
+  ip?: string;
+  internal?: boolean;
+  ua?: string;
+  actorKind?: string;
+  actorId?: string;
+  code?: string;
+}
+export interface WebhookLogRow {
+  _id: string;
+  at: string;
+  event?: string;
+  eventId?: string;
+  signature: "valid" | "invalid" | "missing";
+  outcome: string;
+  httpStatus: number;
+  ms?: number;
+  bodyBytes?: number;
+  ip?: string;
+  orderId?: string;
+  paymentId?: string;
+  payoutId?: string;
+  amount?: number;
+  currency?: string;
+  error?: string;
+  summary?: Record<string, Record<string, unknown>>;
+}
+export interface EmailLogRow {
+  _id: string;
+  at: string;
+  to: string;
+  kind: string;
+  templateId?: number;
+  subject?: string;
+  status: "sent" | "failed" | "blocked" | "skipped";
+  reason?: string;
+  provider?: string;
+  messageId?: string;
+  httpStatus?: number;
+  error?: string;
+  attachments?: number;
+  ms?: number;
+}
+export interface AuditLogRow {
+  _id: string;
+  at: string;
+  action: string;
+  actor: { kind: string; id: string | null; name: string | null; email: string | null };
+  target: { type: string; id: string | null; key: string | null };
+  details: unknown;
+}
+export interface LogsSummary {
+  success: true;
+  since: string;
+  requests: { recorded: number; serverErrors: number; clientErrors: number };
+  webhooks: { total: number; rejected: number; errors: number; ignored: number };
+  emails: { sent: number; failed: number; blocked: number; skipped: number };
+  audit: { total: number };
+  retentionDays: { requests: number; emails: number; webhooks: number };
+  requestLog: { enabled: boolean; sample: number };
+}
+export async function fetchLogs<T>(kind: LogKind, params: string, signal?: AbortSignal) {
+  return adminFetch<LogPage<T>>(`/admin/logs/${kind}?${params}`, { cache: "no-store", signal });
+}
+export async function fetchLogsSummary() {
+  return adminFetch<LogsSummary>("/admin/logs/summary", { cache: "no-store" });
+}
+export async function fetchWebhookLog(id: string) {
+  const res = await adminFetch<{ success: true; data: WebhookLogRow }>(`/admin/logs/webhooks/${encodeURIComponent(id)}`, { cache: "no-store" });
+  return res.data;
+}
+
 // --- listings --------------------------------------------------------------
 export interface DeleteListingResult {
   _id: string;
