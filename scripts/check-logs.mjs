@@ -103,6 +103,16 @@ for (const [name, [ua, browser, os, device, summary]] of Object.entries(UA)) {
   out.push(got && got.summary);
 }
 for (const bad of [undefined, null, "", "   ", 5, {}]) expect(fmt.parseUserAgent(bad) === null, `no user agent (${JSON.stringify(bad)}) is null`);
+const cubot = fmt.parseUserAgent("Mozilla/5.0 (Linux; Android 13; Cubot X30) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36");
+expect(cubot && cubot.device === "Mobile" && cubot.browser === "Chrome 126", "a phone called Cubot is not a bot", cubot);
+for (const [ua, name] of [["Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)", "Ahrefsbot"], ["Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)", "Bingbot"], ["Mozilla/5.0 (compatible; SemrushBot/7~bl; +http://www.semrush.com/bot.html)", "Semrushbot"]]) {
+  const b = fmt.parseUserAgent(ua);
+  expect(b && b.device === "Bot" && b.browser.toLowerCase() === name.toLowerCase(), `${name} is a bot`, b);
+}
+const slow = Date.now();
+fmt.parseUserAgent("a".repeat(16000));
+expect(Date.now() - slow < 100, "a 16 KB string of letters is read in well under 100 ms");
+expect(fmt.formatChangeValue({ a: 1 }) === '{"a":1}' && fmt.formatChangeValue(["x", "y"]) === '["x","y"]', "an object or a list in a change is written as JSON, never [object Object]");
 const odd = fmt.parseUserAgent("Foo/1.0");
 expect(odd && odd.summary === "" && odd.device === "Unknown", "an unknown agent has an empty summary, not a guess", odd);
 

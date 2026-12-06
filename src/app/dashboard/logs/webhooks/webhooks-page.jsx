@@ -41,7 +41,7 @@ export default function WebhooksPage() {
   const detail = useDetail(rows);
   const open = detail.shown;
   // the payload, the headers and the payment it is about are fetched for the open row only
-  const full = useLogDetail("webhooks", detail.item && detail.item._id);
+  const full = useLogDetail("webhooks", detail.shown && detail.shown._id);
   const d = open ? (full.data && full.data._id === open._id ? { ...open, ...full.data } : open) : null;
   const payment = d && d.links && d.links.payment;
 
@@ -122,7 +122,7 @@ export default function WebhooksPage() {
         {d ? (
           <>
             <Section id="what" title="What it was about">
-              <Field label="Event">{d.event ? <Mono>{d.event}</Mono> : "Not read: the signature did not verify, so the event was never trusted."}</Field>
+              <Field label="Event">{d.event ? <Mono>{d.event}</Mono> : d.signature !== "valid" ? "Not read: the signature did not verify, so the event was never trusted." : "The delivery carried no event name, or its body could not be read."}</Field>
               <Field label="Amount">{d.amount !== undefined ? formatPaise(d.amount, d.currency || "INR") : null}</Field>
               <Field label="Payment"><Value mono copy label="payment id">{d.paymentId}</Value></Field>
               <Field label="Order"><Value mono copy label="order id">{d.orderId}</Value></Field>

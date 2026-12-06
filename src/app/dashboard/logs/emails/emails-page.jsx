@@ -48,7 +48,7 @@ export default function EmailsPage() {
   const detail = useDetail(rows);
   const open = detail.shown;
   // what the mail contained (its values or its text) is fetched for the open row only
-  const full = useLogDetail("emails", detail.item && detail.item._id);
+  const full = useLogDetail("emails", detail.shown && detail.shown._id);
   const d = open ? (full.data && full.data._id === open._id ? { ...open, ...full.data } : open) : null;
   const off = control && !control.control.enabled;
 
@@ -112,7 +112,7 @@ export default function EmailsPage() {
                       <TableCell className="hidden sm:table-cell"><StatusTag status={r.status} /></TableCell>
                       <TableCell className="hidden max-w-[20rem] text-sm text-muted-foreground md:table-cell">{detailOf(r) || "—"}</TableCell>
                       <TableCell className="hidden max-w-[16rem] lg:table-cell">{triggerOf(r) ? <Mono className="break-all text-gray-700">{triggerOf(r)}</Mono> : <span className="text-xs text-muted-foreground">Background job or script</span>}</TableCell>
-                      <DetailsCell detail={detail} row={r} label={`email to ${r.to}`} />
+                      <DetailsCell detail={detail} row={r} label={`email to ${r.to || "(no address)"}`} />
                     </LogRow>
                   ))
                 )}
@@ -127,7 +127,7 @@ export default function EmailsPage() {
         onOpenChange={(o) => { if (!o) detail.hide(); }}
         returnFocusTo={detail.returnFocusTo}
         nav={detail}
-        title={d ? `Email to ${d.to}` : ""}
+        title={d ? `Email to ${d.to || "(no address)"}` : ""}
         subtitle={d ? formatExactTime(d.at) : ""}
         badges={d ? (<><StatusTag status={d.status} /><span className="text-sm text-gray-700">{EMAIL_KIND_LABELS[d.kind] || d.kind}</span></>) : null}
         state={{ loading: !!detail.item && full.isPending, error: !!detail.item && full.isError, onRetry: full.refetch }}

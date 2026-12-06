@@ -275,6 +275,8 @@ function isEmptyNode(node) {
   if (Array.isArray(node)) return node.every(isEmptyNode);
   if (React.isValidElement(node)) {
     if (node.type === React.Fragment || node.type === Value || node.type === Mono || typeof node.type === "string") return isEmptyNode(node.props.children);
+    if (node.type === KeyValues) return !node.props.data || typeof node.props.data !== "object" || Object.keys(node.props.data).length === 0;
+    if (node.type === Block) return node.props.value === undefined || node.props.value === null || node.props.value === "";
   }
   return false;
 }

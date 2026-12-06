@@ -98,7 +98,7 @@ export default function RequestsPage() {
   const detail = useDetail(rows);
   const open = detail.shown;
   // the list has what a table row needs; the whole record (body, answer, headers, what it caused) is fetched for the open row
-  const full = useLogDetail("requests", detail.item && detail.item._id);
+  const full = useLogDetail("requests", detail.shown && detail.shown._id);
   const d = open ? (full.data && full.data._id === open._id ? { ...open, ...full.data } : open) : null;
   const headers = (d && d.headers) || {};
   const isWrite = d && d.method !== "GET" && d.method !== "HEAD";
