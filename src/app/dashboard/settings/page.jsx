@@ -24,6 +24,7 @@ import { adminFullName, useAdminProfile } from "@/hooks/use-admin-profile";
 import { HeroBannerSettings } from "./_components/hero-banner-settings";
 import { ChatFeatureSwitches } from "./_components/chat-feature-switches";
 import { SiteSectionSwitches } from "./_components/site-section-switches";
+import { EmailControls } from "./_components/email-controls";
 
 const SUPPORT_URL =
   process.env.NEXT_PUBLIC_SUPPORT_SOCKET_URL || "http://localhost:3003";
@@ -319,6 +320,9 @@ export default function SettingsPage() {
 
         {/* Experiences + Services tabs on the website (server.me) */}
         <SiteSectionSwitches />
+
+        {/* Platform emails on/off (server.me services/emailControl.js) */}
+        <EmailControls />
 
         {/* after the compact kill switches, so it is never buried below the editor */}
         <HeroBannerSettings />

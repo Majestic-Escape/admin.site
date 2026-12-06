@@ -25,6 +25,7 @@ import {
   Headset,
   Settings,
   CalendarClock,
+  ScrollText,
 } from "lucide-react";
 import {
   Sheet,
@@ -110,6 +111,13 @@ export default function AdminBottomNavigation() {
                 >
                   <CalendarClock className="w-4 h-4" />
                   <span>Calendar sync</span>
+                </Link>
+                <Link
+                  href="/dashboard/logs"
+                  className="flex items-center space-x-2 text-sm"
+                >
+                  <ScrollText className="w-4 h-4" />
+                  <span>Logs</span>
                 </Link>
                 <Link
                   href="/dashboard/host-history"
