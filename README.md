@@ -31,9 +31,9 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Deploy
 
-Production runs on two Oracle Cloud servers in Mumbai (me-a and me-b) behind a free Oracle network load balancer. Caddy on each server handles HTTPS. The admin runs on both servers as a systemd service.
+Production runs on two Oracle Cloud servers in Mumbai (me-c and me-d) behind a free Oracle network load balancer. Caddy on each server handles HTTPS. The admin runs on both servers as a systemd service.
 
-Every commit pushed to `production` is built and released to both servers automatically within a few minutes by `me-autodeploy`, a timer on me-a. The same timer deploys `development` (the default branch) to dev and `staging` to staging.
+Every commit pushed to `production` is built and released to both servers automatically within a few minutes by `me-autodeploy`, a timer on me-c. The same timer deploys `development` (the default branch) to dev and `staging` to staging.
 
 To ship a change, branch from `development` and open a PR into it. Once merged, it is on dev within minutes. When it works on dev, open a PR from `development` to `staging` and check it on staging. Then open a PR from `staging` to `production`. Never push to `production` directly. To undo a live change, revert it on `production`. The revert deploys itself.
 
