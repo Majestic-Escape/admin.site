@@ -17,6 +17,12 @@ export const queryKeys = {
   adminKyc: (hostId: Id) => ["adminKyc", hostId] as const,
   adminKycDocuments: (hostId: Id) => ["adminKycDocuments", hostId] as const,
   siteHero: ["siteHero"] as const,
+  emailControl: ["emailControl"] as const,
+  // `params` is the query string without the time window (the window is added when the request is made)
+  adminLogs: (kind: string, params: string) => ["adminLogs", kind, params] as const,
+  adminLogsAll: ["adminLogs"] as const,
+  adminLogsSummary: ["adminLogsSummary"] as const,
+  webhookLog: (id: Id) => ["webhookLog", id] as const,
   calendarSyncOverview: ["calendarSyncOverview"] as const,
   // `identity` fingerprints the admin session (never the token itself), so
   // a different admin signing in on this tab never sees the previous name.

@@ -28,6 +28,7 @@ import {
   Headset,
   Settings,
   HelpCircle,
+  ScrollText,
 } from "lucide-react";
 import { isSectionActive } from "@/lib/nav-active";
 
@@ -257,6 +258,22 @@ export function Sidebar() {
               >
                 <Headset className="mr-2 h-4 w-4" />
                 Support Chat
+              </Link>
+            </Button>
+          </SidebarMenuItem>
+
+          <SidebarMenuItem>
+            <Button variant="ghost" className="w-full justify-start" asChild>
+              <Link
+                href="/dashboard/logs"
+                className={`flex items-center w-full ${
+                  isActive("/dashboard/logs")
+                    ? activeClass
+                    : "text-muted-foreground"
+                }`}
+              >
+                <ScrollText className="mr-2 h-4 w-4" />
+                Logs
               </Link>
             </Button>
           </SidebarMenuItem>

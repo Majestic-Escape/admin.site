@@ -57,6 +57,16 @@ export const LIVE = {
   retry: retryOnceUnlessClientError,
 } as const;
 
+// The admin log screens: a reading tool, so never refetch behind the admin's
+// back (no refetch on tab focus, no polling; the Refresh button is the way to
+// see newer rows). Cached 15 s so flipping between tabs does not re-ask.
+export const LOGS = {
+  staleTime: 15 * 1000,
+  gcTime: 5 * MINUTE,
+  refetchOnWindowFocus: false,
+  retry: retryOnceUnlessClientError,
+} as const;
+
 // Resources that legitimately may not exist yet (KYC record for a new
 // host): no retries, and the fetcher maps 404 → null.
 export const MAY_NOT_EXIST = {
