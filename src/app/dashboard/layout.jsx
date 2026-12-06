@@ -20,6 +20,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { useEffect } from "react";
 import AdminBottomNavigation from "@/components/bottom-navigation";
+import { SessionKeepAlive } from "@/components/session-keep-alive";
 import { useAuth } from "@/contexts/AuthContext";
 import { adminFullName, adminInitials, useAdminProfile } from "@/hooks/use-admin-profile";
 
@@ -80,6 +81,7 @@ export default function DashboardLayout({ children }) {
 
   return (
     <SidebarProvider>
+      <SessionKeepAlive />
       <div className="flex min-h-screen overflow-hidden w-screen">
         <Sidebar />
         <div className="flex flex-col flex-1 overflow-hidden w-full">
