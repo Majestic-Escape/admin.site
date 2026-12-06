@@ -160,11 +160,36 @@ export interface LogPage<T> {
   hasMore: boolean;
   sort: string;
 }
+// who made a call or a change: resolved by the server from the id (name and e-mail are null for a person who no longer exists)
+export interface LogActor {
+  kind: string; // admin | user | anonymous | system | host
+  id: string | null;
+  name: string | null;
+  email: string | null;
+  role: string | null; // admin | host | user
+}
+export interface RequestCaused {
+  emails: { _id: string; at: string; to: string; kind: string; status: string; subject?: string; templateId?: number }[];
+  audit: { _id: string; at: string; action: string; targetType?: string }[];
+  webhooks: { _id: string; at: string; event?: string; outcome?: string; httpStatus?: number }[];
+}
+// the call a mail, an audit entry or a webhook belongs to, when its row was kept
+export interface RequestRef {
+  _id: string;
+  at: string;
+  method: string;
+  route: string;
+  path?: string;
+  status: number;
+  ms?: number;
+  ip?: string;
+}
 export interface RequestLogRow {
   _id: string;
   at: string;
   method: string;
   route: string;
+  path?: string;
   status: number;
   ms: number;
   ip?: string;
@@ -173,6 +198,24 @@ export interface RequestLogRow {
   actorKind?: string;
   actorId?: string;
   code?: string;
+  message?: string;
+  rid?: string;
+  server?: string;
+  host?: string;
+  country?: string;
+  ray?: string;
+  reqBytes?: number;
+  resBytes?: number;
+  actor: LogActor;
+}
+export interface RequestLogDetail extends RequestLogRow {
+  query?: Record<string, unknown>;
+  headers?: Record<string, string>;
+  body?: unknown;
+  bodyHidden?: boolean;
+  reply?: unknown;
+  err?: { name?: string; message?: string; stack?: string[] };
+  related: RequestCaused;
 }
 export interface WebhookLogRow {
   _id: string;
@@ -185,13 +228,25 @@ export interface WebhookLogRow {
   ms?: number;
   bodyBytes?: number;
   ip?: string;
+  country?: string;
+  ua?: string;
+  host?: string;
+  ray?: string;
+  rid?: string;
   orderId?: string;
   paymentId?: string;
   payoutId?: string;
   amount?: number;
   currency?: string;
   error?: string;
-  summary?: Record<string, Record<string, unknown>>;
+}
+export interface WebhookLogDetail extends WebhookLogRow {
+  headers?: Record<string, string>;
+  payload?: unknown; // the payload as sent, payer and bank details masked
+  bodyPreview?: string; // a body that was not JSON
+  summary?: Record<string, Record<string, unknown>>; // older rows only
+  request?: RequestRef;
+  links?: { payment: { _id: string; status?: string; amount?: number; currency?: string; paymentType?: string; bookingId: string | null; propertyId: string | null } };
 }
 export interface EmailLogRow {
   _id: string;
@@ -206,17 +261,44 @@ export interface EmailLogRow {
   messageId?: string;
   httpStatus?: number;
   error?: string;
+  errorCode?: string;
   attachments?: number;
   ms?: number;
+  from?: string;
+  rid?: string;
+  trigger?: { method?: string; route?: string; actorKind?: string; actorId?: string };
+}
+export interface EmailLogDetail extends EmailLogRow {
+  params?: Record<string, unknown>;
+  text?: string;
+  request?: RequestRef;
+}
+export interface AuditChange {
+  field: string;
+  from: string | number | boolean | null;
+  to: string | number | boolean | null;
 }
 export interface AuditLogRow {
   _id: string;
   at: string;
   action: string;
-  actor: { kind: string; id: string | null; name: string | null; email: string | null };
-  target: { type: string; id: string | null; key: string | null };
+  actor: LogActor;
+  target: { type: string; id: string | null; key: string | null; label: string | null };
   details: unknown;
+  changes: AuditChange[];
+  info: { field: string; value: string | number | boolean | null }[];
+  ip?: string;
+  ua?: string;
+  method?: string;
+  route?: string;
+  country?: string;
+  ray?: string;
+  rid?: string;
 }
+export interface AuditLogDetail extends AuditLogRow {
+  request?: RequestRef;
+}
+export type LogDetailOf = { requests: RequestLogDetail; webhooks: WebhookLogDetail; emails: EmailLogDetail; audit: AuditLogDetail };
 export interface LogsSummary {
   success: true;
   since: string;
@@ -233,8 +315,9 @@ export async function fetchLogs<T>(kind: LogKind, params: string, signal?: Abort
 export async function fetchLogsSummary() {
   return adminFetch<LogsSummary>("/admin/logs/summary", { cache: "no-store" });
 }
-export async function fetchWebhookLog(id: string) {
-  const res = await adminFetch<{ success: true; data: WebhookLogRow }>(`/admin/logs/webhooks/${encodeURIComponent(id)}`, { cache: "no-store" });
+/** The whole record of one log row, with the people and rows it refers to. */
+export async function fetchLogDetail<K extends LogKind>(kind: K, id: string) {
+  const res = await adminFetch<{ success: true; data: LogDetailOf[K] }>(`/admin/logs/${kind}/${encodeURIComponent(id)}`, { cache: "no-store" });
   return res.data;
 }
 
