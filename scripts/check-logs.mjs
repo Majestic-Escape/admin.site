@@ -72,6 +72,48 @@ for (const k of ["template", "notification", "code", "admin_code"]) expect(fmt.E
 for (const r of ["emails_off", "codes_off", "test_address"]) expect(fmt.EMAIL_REASON_LABELS[r], `email reason ${r} is labelled`);
 expect(fmt.WEBHOOK_EVENTS.includes("payment.captured") && fmt.WEBHOOK_EVENTS.includes("payout.processed"), "the webhook events the server handles are offered");
 
+// --- the record view: exact time, ages, sizes, countries, devices, what changed ------------------
+const T0 = "2026-12-06T10:35:12.345Z"; // 4:05:12.345 pm IST
+expect(fmt.formatExactTime(T0) === "6 Dec 2026, 4:05:12.345 pm IST", "the exact time has the milliseconds and the zone", fmt.formatExactTime(T0));
+expect(fmt.formatExactTime("nonsense") === "—" && fmt.formatExactTime(undefined) === "—", "an invalid time shows a dash");
+expect(fmt.formatUtc(T0) === T0 && fmt.formatUtc(null) === "—", "UTC is the stored instant");
+const t0 = Date.parse(T0);
+for (const [ms, want] of [[3000, "just now"], [42000, "42 s ago"], [180000, "3 min ago"], [5 * 3600000, "5 h ago"], [24 * 3600000, "1 day ago"], [48 * 3600000, "2 days ago"], [-60000, "in the future"]]) {
+  expect(fmt.formatAgo(T0, t0 + ms) === want, `formatAgo(+${ms} ms) is ${want}`, fmt.formatAgo(T0, t0 + ms));
+}
+expect(fmt.formatAgo("x", t0) === "—", "an invalid time has no age");
+for (const [n, want] of [[0, "0 B"], [1023, "1023 B"], [1536, "1.5 KB"], [5 * 1024 * 1024, "5.0 MB"], [-1, "—"], ["5", "—"], [undefined, "—"]]) expect(fmt.formatBytes(n) === want, `formatBytes(${String(n)}) is ${want}`, fmt.formatBytes(n));
+for (const [c, want] of [["IN", "India"], ["in", "India"], ["XX", "Unknown country"], ["T1", "Tor network"], ["India", ""], ["", ""], [undefined, ""], [5, ""]]) expect(fmt.countryName(c) === want, `countryName(${String(c)}) is "${want}"`, fmt.countryName(c));
+expect(fmt.statusText(404) === "404 Not Found" && fmt.statusText(500) === "500 Internal Server Error" && fmt.statusText(418) === "418" && fmt.statusText("x") === "—", "status words");
+
+const UA = {
+  android: ["Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36", "Chrome 126", "Android 14", "Mobile", "Chrome 126 on Android 14 (Mobile)"],
+  iphone: ["Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1", "Safari 17", "iOS 17.4", "Mobile", "Safari 17 on iOS 17.4 (Mobile)"],
+  ipad: ["Mozilla/5.0 (iPad; CPU OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1", "Safari 17", "iOS 17.4", "Tablet", "Safari 17 on iOS 17.4 (Tablet)"],
+  edge: ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0", "Edge 126", "Windows 10/11", "Desktop", "Edge 126 on Windows 10/11 (Desktop)"],
+  firefox: ["Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0", "Firefox 127", "Linux", "Desktop", "Firefox 127 on Linux (Desktop)"],
+  mac: ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36", "Chrome 126", "macOS 10.15.7", "Desktop", "Chrome 126 on macOS 10.15.7 (Desktop)"],
+  curl: ["curl/8.5.0", "curl 8.5.0", "", "Tool", "curl 8.5.0"],
+  bot: ["Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "Googlebot", "", "Bot", "Googlebot (Bot)"],
+  okhttp: ["okhttp/4.12.0", "OkHttp 4.12.0 (Android app)", "", "App", "OkHttp 4.12.0 (Android app)"],
+};
+for (const [name, [ua, browser, os, device, summary]] of Object.entries(UA)) {
+  const got = fmt.parseUserAgent(ua);
+  expect(got && got.browser === browser && got.os === os && got.device === device && got.summary === summary, `user agent ${name} reads as "${summary}"`, got);
+  out.push(got && got.summary);
+}
+for (const bad of [undefined, null, "", "   ", 5, {}]) expect(fmt.parseUserAgent(bad) === null, `no user agent (${JSON.stringify(bad)}) is null`);
+const odd = fmt.parseUserAgent("Foo/1.0");
+expect(odd && odd.summary === "" && odd.device === "Unknown", "an unknown agent has an empty summary, not a guess", odd);
+
+expect(fmt.humanField("keepSignInCodes") === "Keep sign in codes" && fmt.humanField("nested.a") === "Nested › a" && fmt.humanField("enabled") === "Enabled" && fmt.humanField("") === "", "field names are read by a person");
+expect(fmt.formatChangeValue(null) === "empty" && fmt.formatChangeValue("") === "empty" && fmt.formatChangeValue(false) === "false" && fmt.formatChangeValue(0) === "0", "empty values say empty, false and 0 stay");
+const lines = fmt.changeLines([{ field: "enabled", from: true, to: false }, { field: "a", from: null, to: "x" }, { field: "b", from: 1, to: 2 }], 2);
+expect(JSON.stringify(lines) === JSON.stringify(["Enabled: true → false", "A: empty → x", "+1 more"]), "the first changes are short lines, the rest a count", lines);
+expect(fmt.changeLines(undefined).length === 0 && fmt.changeLines([]).length === 0, "no changes, no lines");
+for (const o of Object.keys(fmt.OUTCOME_LABELS)) expect(fmt.OUTCOME_HELP[o], `webhook outcome ${o} is explained`);
+out.push(fmt.formatExactTime(T0), fmt.formatAgo(T0, t0 + 180000), fmt.formatBytes(1536), fmt.countryName("IN"), fmt.humanField("keepSignInCodes"));
+
 // --- identical under other time zones --------------------------------------------
 if (!process.env.CHECK_LOGS_CHILD) {
   const here1 = JSON.stringify(out);

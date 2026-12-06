@@ -22,7 +22,7 @@ export const queryKeys = {
   adminLogs: (kind: string, params: string) => ["adminLogs", kind, params] as const,
   adminLogsAll: ["adminLogs"] as const,
   adminLogsSummary: ["adminLogsSummary"] as const,
-  webhookLog: (id: Id) => ["webhookLog", id] as const,
+  logDetail: (kind: string, id: Id) => ["logDetail", kind, id] as const,
   calendarSyncOverview: ["calendarSyncOverview"] as const,
   // `identity` fingerprints the admin session (never the token itself), so
   // a different admin signing in on this tab never sees the previous name.
