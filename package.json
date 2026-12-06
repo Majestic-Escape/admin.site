@@ -11,7 +11,8 @@
     "check:hero": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-hero.mjs",
     "check:joined": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-joined.mjs",
     "check:support-inbox": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-support-inbox.mjs",
-    "check:logs": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-logs.mjs"
+    "check:logs": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-logs.mjs",
+    "check:session": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-session.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.733.0",
